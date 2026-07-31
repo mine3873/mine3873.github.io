@@ -142,7 +142,7 @@ $$
 
 --- 
 
-여기서 앞서서 $x_{t}(x_{0}, \epsilon) = \sqrt{1-\beta_{t}}x_{t-1} + \sqrt{\beta_{t}}\epsilon \quad ( \epsilon \sim \mathcal{N}(0, \mathbf{I}))$ 와 식 2의 $\tilde{\mu}\_{t}(x\_{t}, x\_{0})$ 을 통해 다음과 같이 나타낼 수 있다.  
+여기서 앞서서 $x\_{t}(x\_{0}, \epsilon) = \sqrt{\bar{\alpha}\_{t}}x\_{0} + \sqrt{1-\bar{\alpha}\_{t}}\epsilon \quad ( \epsilon \sim \mathcal{N}(0, \mathbf{I}))$ 와 식 2의 $\tilde{\mu}\_{t}(x\_{t}, x\_{0})$ 을 통해 다음과 같이 나타낼 수 있다.  
 
 $$
 \begin{align}
@@ -171,7 +171,7 @@ $$
 
 역시나 자세한 계산 과정은 [여기를 확인하자](#eq-6-reconstruction-with-epsilon-approximator).
 
-결국 $p_{\theta}$ 가 $q$ 와 비슷해지로고 학습한다는 것은, $x_{t}$ 에서 섞인 노이즈를 예측하는 것과 같음을 알 수 있다. 
+결국 $p_{\theta}$ 가 $q$ 와 비슷해지도록 학습한다는 것은, 노이즈 $\epsilon$ 에 대해서, 이 노이즈가 섞인 $x_{t}$ 가 입력으로 주어졌을 때, 이 $x_{t}$ 에 섞인 노이즈 $\epsilon$ 을 모델이 출력하도록 학습한다는 것과 같다. 
 
 ### $L_{0}$
 
@@ -217,7 +217,6 @@ $$
 
 샘플링 과정은 위와 같은데, 표준 정규 분포로부터 샘플링된 무작위 $x_{T} \sim \mathcal{N}(0, \mathbf{I})$ 를 시작으로, $\epsilon \sim \mathcal{N}(0, \mathbf{I})$ 을 샘플링하고 $x_{t}$ 를 Closed-form으로 계산한 뒤, 우리가 학습한 모델 $\epsilon_{\theta}$ 를 이용하여, $\mu\_{\theta}(\mathbf{x}\_{t},t) = \frac{1}{\sqrt{ \alpha\_{t} }} \left( \mathbf{x}\_{t} - \frac{\beta\_{t}}{\sqrt{ 1-\bar{\alpha}\_{t} }}\epsilon\_{\theta}(\mathbf{x}\_{t},t) \right)$ , $\Sigma\_{\theta} = \sigma\_{t}$ 를 통해, $x\_{t-1} = \mu\_{\theta}(\mathbf{x}\_{t},t) + \sigma \epsilon$ 을 계산한다. 이 과정을 $T$ 번 반복하여, 최종적으로 $x_{0}$ 을 얻는다.  
 
-
 논문에서 모델 $\epsilon_{\theta}$ 의 구조는 UNet을 기본 베이스라인으로, 추가적으로 그룹 정규화(Group Normalization) 와 Self-attention이 특정 Feature map 크기에서 사용하였다. 이 때 Reverse Process의 각 단계 $t$ 에 대해서 총 $T$ 개의 모델이 아닌 파라미터를 공유하는 하나의 모델을 사용하고, 단계 $t$ 를 따로 구분하기 위해 $t$ 를 Transformer에서 사용된 Position Embedding을 수행하여 모델에 입력된다. 아무튼 자세한 구조는 논문을 확인하자...
 
 ![Train_result](https://i.imgur.com/qg9CvtI.png)
@@ -229,8 +228,6 @@ $$
 논문에선 최종적인 목적함수가 Denoising Score Matching와 같고, 또한 샘플링 과정도 Langevin Dynamics 와 같다고 언급한다. 이에 대해선 [SCORE-BASED GENERATIVE MODELING THROUGH STOCHASTIC DIFFERENTIAL EQUATIONS](https://arxiv.org/pdf/2011.13456) 이 논문 글을 작성할 때 뭔소린지 알아보겠다...  
 그리고 Diffusion은 VAE와 같이 근사된 우도함수를 통해 학습을 진행하는데, VAE에서 처럼 흐릿한 이미지가 아니라 (DC)GAN 과 같은 깨끗한 이미지를 출력하는 것을 볼 수 있다. 또한 (DC)GAN에선 Adversarial 훈련 방식으로 인해 학습이 불안정했고, VAE와 달리 모델의 성능을 평가할 수 있는 기준이 애매모호했던 반면에 Diffusion 모델에선 안정적인 학습이 가능했고, VAE에서와 같이 모델의 성능 평가 기준이 명확한 것으로 보아, 마치 VAE와 GAN의 각 장점들을 적절히 섞은 버전으로 느껴진다.  
 그렇지만 $x_{T}$ 부터 $T$ 번의 단계을 거쳐 샘플링을 하는게, 은근히 시간이 조금 걸렸다. 6년전 논문이니까 어떤 천재가 또 발전시켰겠지. 그리고 학창시절 책과 멀리 지냈던 탓에 블로그 글에서 가방끈 짧은게 느껴지는 것 같은데 열심히 노력해보겠다... 아무튼 공부나 하러가겠다.
-
-
 
 ## 추가 설명
 
@@ -284,13 +281,23 @@ $$
 $$
 \begin{align}
 L &= \mathbb{E}_{q}\left[ -\log \frac{p_{\theta}(\mathbf{x}_{0:T})}{q(\mathbf{x}_{1:T}|\mathbf{x}_{0})} \right] \tag{17}\\
+
 &= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T}) - \sum_{t \geq 1} \log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t}|\mathbf{x}_{t-1})} \right] \tag{18} \\
+
 &= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T}) -\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} -\sum_{t > 1}\log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t}|\mathbf{x}_{t-1})} \right] \tag{19} \\
+
 &= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T})-\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} - \sum_{t > 1} \log p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t}) \cdot \frac{q(\mathbf{x}_{t-1})}{q(\mathbf{x}_{t},\mathbf{x}_{t-1})} \right]  \\
+
 &= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T})-\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} - \sum_{t > 1} \log p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t}) \cdot \frac{q(\mathbf{x}_{t-1}|\mathbf{x}_{0})}{q(\mathbf{x}_{t}|\mathbf{x}_{0})q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \right] \\
+
 &= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T})-\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} - \sum_{t > 1} \log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \cdot \frac{q(\mathbf{x}_{t-1}|\mathbf{x}_{0})}{q(\mathbf{x}_{t}|\mathbf{x}_{0})} \right] \tag{20}\\ 
-&= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T})-\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} -\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{T}|\mathbf{x}_{0})} - \sum_{t > 1} \log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \right] \\ 
-&= \mathbb{E}_{q}\left[ -\log \frac{p(\mathbf{x}_{T})}{q(\mathbf{x}_{T}|\mathbf{x}_{0})} - \log p_{\theta(\mathbf{x}_{0}|\mathbf{x}_{1})} - \sum_{t>1}\log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \right] \tag{21}  \\
+
+&= \mathbb{E}_{q}\left[-\log p(\mathbf{x}_{T}) - \log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} - \left( \log \frac{q(\mathbf{x}_{1}|\mathbf{x}_{0})}{q(\mathbf{x}_{2}|\mathbf{x}_{0})} \cdot \frac{q(\mathbf{x}_{2}|\mathbf{x}_{0})}{q(\mathbf{x}_{3}|\mathbf{x}_{0})} \cdots \frac{q(\mathbf{x}_{T-1}|\mathbf{x}_{0})}{q(\mathbf{x}_{T}|\mathbf{x}_{0})} \right) - \sum_{t > 1} \log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \right]\\
+
+&= \mathbb{E}_{q}\left[ -\log p(\mathbf{x}_{T})-\log \frac{p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1})}{q(\mathbf{x}_{1}|\mathbf{x}_{0})} -\log \frac{q(\mathbf{x}_{1}|\mathbf{x}_{0})}{q(\mathbf{x}_{T}|\mathbf{x}_{0})} - \sum_{t > 1} \log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \right] \\ 
+
+&= \mathbb{E}_{q}\left[ -\log \frac{p(\mathbf{x}_{T})}{q(\mathbf{x}_{T}|\mathbf{x}_{0})} - \log p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1}) - \sum_{t>1}\log \frac{p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})}{q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0})} \right] \tag{21}  \\
+
 &= \mathbb{E}_{q}\left[ D_{KL}(q(\mathbf{x}_{T}|\mathbf{x}_{0}) || p(\mathbf{x}_{T})) - \log p_{\theta}(\mathbf{x}_{0}|\mathbf{x}_{1}) + \sum_{t>1}D_{KL}(q(\mathbf{x}_{t-1}|\mathbf{x}_{t},\mathbf{x}_{0}) || p_{\theta}(\mathbf{x}_{t-1}|\mathbf{x}_{t})) \right] \tag{22}
 \end{align}
 $$
