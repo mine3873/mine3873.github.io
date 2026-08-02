@@ -16,9 +16,7 @@ mermaid: true
 
 [DDPM](https://mine3873.github.io/posts/difussion/) 과 [NCSN](https://mine3873.github.io/posts/scorebased/) 두 논문을 이전에 살펴봤는데, 두 방식 모두 기존 데이터에 노이즈를 점차 섞어가며, 이 과정을 그대로 역재생하듯 노이즈를 제거해가며 데이터 분포를 학습한다. 
 
-여기서 DDPM 에서는 타임스텝, NCSN 에서는 노이즈 레벨과 같이 이산적인 상태 공간이 아닌, 연속형의 상태 공간에서, DDPM 의 목적함수가 각 스텝의 노이즈에서의 Score을 계산하는 것과 비슷한데, NCSN 과 DDPM 이 두 방식을 **Score-based generative models** 로 일반화하여 하나의 형태로 나타낼 수 있다.  
-
-논문에서는 이러한 형태를 **Stochastic Differential Equations, SDEs** 라는 것으로 나타내는데, 한번 알아보자. 
+여기서 DDPM 에서는 타임스텝, NCSN 에서는 노이즈 레벨과 같이 이산적인 상태 공간이 아닌, 연속형의 상태 공간에서, DDPM 의 목적함수가 각 스텝의 노이즈에서의 Score을 계산하는 것과 비슷한데, NCSN 과 DDPM 이 두 방식을 **Score-based generative models** 로 일반화하여 하나의 형태로 나타낼 수 있다고 하며, 논문에서는 이러한 형태를 **Stochastic Differential Equations, SDEs** 라는 것으로 나타내는데, 워메... 한번 알아보자.  
 
 ![아자자잣](https://i.imgur.com/dRaOEXq.gif)
 
@@ -119,7 +117,7 @@ SMLD, DDPM 모두 개별 목적함수들의 가중치합으로 전체 목적함�
 
 일단 들어가기 전에 $x(t)$ 를 $t$ 에서의 데이터, $p\_{t}(x)$ 를 $x(t)$ 의 확률 밀도, $p\_{st}(x(t)\|x(s))$ 를 $x(s)$ 에서 $x(t)$ 로의 전이 커널로 나타낸다. 그냥 앞서 본 노이즈 섞인 데이터, 노이즈 다 똑같은데, 앞으로 연속형 $t$ 에 대해 다뤄야 하는거라 표기만 이렇게 나타낸거다.  
 
-데이터 분포의 샘플 $x(0) \sim p_{0}$ 과, 완전히 Noisy 해지는 사전 분포의 샘플 $x(T) \sim p_{T}$ 에 대해서, 기존 Diffusion Process $\set{x(t)}\_{t=0}^{T}$ 를 연속형 $t \in [0,T]$ 에서 다시 정의해야 하는데, 이를는 다음과 같이 일반적인 SDE의 형태로 나타낸다.
+데이터 분포의 샘플 $x(0) \sim p_{0}$ 과, 완전한 노이즈의 사전 분포의 샘플 $x(T) \sim p_{T}$ 에 대해서, 기존 Diffusion Process $\set{x(t)}\_{t=0}^{T}$ 를 연속형 $t \in [0,T]$ 에서 다시 정의해야 하는데, 이를는 다음과 같이 일반적인 SDE의 형태로 나타낸다.
 
 $$
 dx = f(x,t)dt + g(t)dw
@@ -192,7 +190,9 @@ $$
 위 식에 대한 최적해 $\theta^{\star}$ 에 대해서, 충분한 데이터와 시간만 있으면,  모든 $t$ 와 $x$ 에 대해 모델 $s_{\theta^{\star}}(x,t) = \nabla\_{x}\log p\_{t}(x)$ 를 만족하며, SMLD와 DDPM 에서 살펴봤듯이, $\mathbb{E}[\|\|\nabla\_{x(t)} \log p\_{0t}(x(t)\|x(0)) \|\|_{2}^{2}] \propto \lambda(t)^{-1}$ 이 되도록 $\lambda(t)$ 를 정의하여 연속적인 $t$ 에 따라 일관된 비중으로 모델이 학습하도록 한다. 
 
 아무튼 위 식을 통해 모델을 학습하기 위해선, 전이 커널 $p\_{0t}(x(t)\|x(0))$ 의 값을 알아야 한다.  
-Diffusion Process 에서의 $f(x,t)$ 가 아핀(Affine) 함수인 경우, 모든 전이 커널은 가우시안 분포가 된다. 따라서 DDPM의 논문에서 봤던 것처럼, $x(t)$ 를 샘플링하는데 Closed-Form 으로 할 수 있다는 것이다.  
+Diffusion Process 에서의 $f(x,t)$ 가 Affine 함수인 경우, 모든 전이 커널은 가우시안 분포가 된다. 즉, $f(x,t) = a(t)x + b(t)$ 뭐 이런 형태라고 한다면, 초기값에 상수들을 곱하고 더하는 일차식 연산과 가우시안 노이즈들을 계속 적분하는 연산이 되기 때문이다.  
+
+따라서 DDPM의 논문에서 봤던 것처럼, $x(t)$ 를 샘플링하는데 Closed-Form 으로 할 수 있다는 것이다.  
 
 $f(x,t)$ 가 아핀 함수가 아닌, 일반적인 경우엔 뭐.. $p\_{0t}(x(t)\|x(0))$ 를 Closed-form으로 계산하기 어렵다. 따라서 앞서 Denoising Score Matching 형태의 목적함수를 통해 모델을 훈련하기 좀 거시기해진다.  
 이런 경우에  Kolmogorov's forward equation 이란걸 사용하거나, 논문에선 그냥 앞서 본 Reverse Diffusion Process 대로 not Closed-form으로 그냥 값을 샘플링하고, 목적함수를 $p\_{0t}(x(t)\|x(0))$의 계산이 필요없는, Sliced Score Matching과 같은 다른 형태로 바꿔서 학습을 진행한다고 한다. 
@@ -263,7 +263,7 @@ $$
 VP SDE가 아핀 함수의 드리프트 계수 $f(.)$ 와 DIffusion 계수 $g(.)$ 를 가지기 때문에, 다음과 같이 분산 변화량에 대한 미분방정식 ODE를 나타낼 수 있다. 
 
 $$
-\frac{\Sigma_{\text{VP}}(t)}{dt} = \beta(t)(\mathbf{I} - \Sigma_{\text{VP}}(t))
+\frac{d\Sigma_{\text{VP}}(t)}{dt} = \beta(t)(\mathbf{I} - \Sigma_{\text{VP}}(t))
 $$
 
 이때 $\Sigma_{\text{VP}}(t) = \text{Cov}(x(t)) \quad (t \in [0, 1])$ 으로, $\set{x(t)}_{t=0}^{1}$ 의 공분산, 즉, 흩어짐 정도를 나타낸다.. 위 식을 풀어보면, 다음과 같다. 자세한 풀이과정은 [여기를 확인하자..](#vp-공분산-부분-계산-과정)
@@ -303,14 +303,22 @@ $$
 아무튼 소개한 VE, VP, sub-VP SDE 모두 드리프트 계수는 $f(x,t)$ 가 아핀 함수로 정의되는데, 따라서 모든 전이 커널 $p\_{0t}(x(t)\|x(0))$ 은 모두 가우시안 분포로 정의되어, Closed-forms 으로 계산할 수 있다. 
 
 $$
-p_{0t}(x(t)|x(0)) = \begin{cases}
-    \mathcal{N}(x(t); x(0), [\sigma^{2}(t) - \sigma^{2}(0)]\mathbf{I}) &\quad (\text{VE}) \\
-    \mathcal{N}(x(t); x(0)\exp\left(-2 \int_{0}^{t} \beta(s)\,ds\right), \mathbf{I} - \mathbf{I}\exp\left(-\int_{0}^{t} \beta(s)ds\right)) &\quad (\text{VP}) \\
-    \mathcal{N}(x(t); x(0)\exp\left(-2 \int_{0}^{t} \beta(s)\,ds\right), \left[1-\exp\left(-\int_{0}^{t} \beta(s)ds\right)\right]^{2}\mathbf{I}) &\quad (\text{sub-VP}) 
-\end{cases}
+\begin{align}
+    dx &= a(t)xdt + g(t)dw\\
+    \mu(t) &= \exp\left(\int_{0}^{t} a(s)\,ds\right)x(0) \\
+    \sigma^{2}(t) &= \int_{0}^{t}\exp\left(2 \int_{s}^{t}a(u)\,du\right)g(s)^{2}\,ds
+\end{align}
 $$
 
-짜잔... 이제 우리는 바로 모델 훈련하러 가면 된다.
+여기에 VE, VP, sub-VP 각각 대입하면, 아래와 같이 나타낼 수 있다.  
+
+$$
+p_{0t}(x(t)|x(0)) = \begin{cases}
+    \mathcal{N}(x(t); x(0), [\sigma^{2}(t) - \sigma^{2}(0)]\mathbf{I}) &\quad (\text{VE}) \\
+    \mathcal{N}\left(x(t); x(0)\exp\left(-\frac{1}{2} \int_{0}^{t} \beta(s)\,ds\right), \left[1 - \exp\left(-\int_{0}^{t} \beta(s)ds\right)\right]\mathbf{I} \right) &\quad (\text{VP}) \\
+    \mathcal{N}\left(x(t); x(0)\exp\left(-\frac{1}{2} \int_{0}^{t} \beta(s)\,ds\right), \left[1-\exp\left(-\int_{0}^{t} \beta(s)ds\right)\right]^{2}\mathbf{I}\right) &\quad (\text{sub-VP}) 
+\end{cases}
+$$
 
 ## Sampling
 
@@ -503,6 +511,7 @@ $$
     \frac{d (\mathbf{I} - A(t))}{dt} &=  \beta(t)A(t) \quad (A(t) = \mathbf{I} - \Sigma(t)) \\
     \frac{d\mathbf{I}}{dt} - \frac{dA(t)}{dt} &= \beta(t)A(t) \\
     - \frac{1}{dt}dA(t) &= \beta(t)A(t) \\
+    \frac{1}{A(t)}dA(t) &= - \beta(t)dt \\
     \int_{A(0)}^{A(t)} \frac{1}{A}\,dA &= -\int_{0}^{t} \beta(s)\,ds \\
     [\ln A]_{A(0)}^{A(t)} &= \int_{0}^{t} -\beta(s)\,ds \\
     \ln A(t) - \ln A(0) &= \int_{0}^{t} -\beta(s)\,ds \\
