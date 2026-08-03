@@ -336,50 +336,66 @@ _무량공처 아직 안끝났다._
 위에서 본 DDPM 에서의 샘플링 과정 식 그거... 그거를 Ancestral Sampling 이라고 하는데, 아무튼 그거도 Numerical Solver 의 한 종류이다. 
 이거 말고도 뭐.. Euler-Maruyama, Stochastic Runge-Kutta 등등이 있다고 한다. 
 
-뭐가 많아도 드럽게 많다. 아무튼 뭐가 많은데.. 결국 중요한 점은 모든 SDE에 통용되는 것이 아니라, 각 SDE 식 별로 달라서 형태에 맞게 유도해야 한다는 것이다..
+뭐가 많아도 드럽게 많다. 아무튼 뭐가 많은데.. 결국 중요한건 우리가 DDPM, score based models 들을 SDE로 나타낼 수 있었으니, 기존의 SDE Solver 들을 아무 제약 없이 사용할 수 있다는 것이다.  
 
 그래서 논문에서는 간단하게, 원래 방향의 Diffusion Process 에서 쪼갠 방식 그대로 Reverse Diffusion Process 에서도 동일하게 쪼개는 방식을 소개하는데, 이 방식을 **Reverse Diffusion Samplers** 라고 한다. 
 
-음... 이를 설명하자면.. 일단 먼저 Diffusion SDE가 다음과 같이 주어진다 하자.
+음... 이를 설명하자면.. 일단 먼저 Diffusion SDE가 다음과 같이 주어진다.  
 
 $$
-dx = f(x,t)dt G(t)dw
+dx = f(x,t)dt + G(t)dw
 $$
 
-그리고 이 식이 다음과 같이 이산형으로 쪼개진다고 가정하자. 
+여기서 다음과 같은 형태로 이산형으로 나타낸다고 가정하자. 
 
 $$
 x_{i+1} = x_{i} + f_{i}(x_{i}) + G_{i}z_{i} \quad i = 0, 1, 2, ..., N-1
 $$
 
-그르면? Reverse Diffusion SDE는 다음과 같다.
+그르면? 위 식에 기반하여 Reverse Diffusion SDE 에 대해서도 나타낼 수 있다. 먼저 다음과 같이 Reverse Diffusion SDE가 있을 때,  
 
 $$
 dx = [f(x,t) - G(t)G(t)^{T}\nabla_{x}\log p_{t}(x)]dt + G(t)d\bar{w}
 $$
 
-그럼 이산형으로 쪼개면 다음과 같다.
+마찬가지로 비슷한 형태로 다음과 같이 이산형으로 나타낼 수 있다.  
 
 $$
 x_{i} = x_{i+1} - f_{i+1}(x_{i+1}) + G_{i+1}G_{i+1}^{T}s_{\theta^{\star}}(x_{i+1}, i+1) + G_{i+1}z_{i+1} \quad i = 0, 1, 2, ..., N-1
 $$
 
+어.. 식을 보면 일단 $- f_{i+1}(x_{i+1})$ 는 순방향에서 더해졌던 Drift 값을 다시 되돌리고, $+ G_{i+1}G_{i+1}^{T}s_{\theta^{\star}}(x_{i+1}, i+1)$ 는 학습된 모델이 추정한 데이터 확률 밀도의 기울기를 이용해서 노이즈들을 데이터 방향으로 이동하게끔한다고 볼 수 있다. 그리고 마찬가지로 $+ G_{i+1}z_{i+1}$ 항을 통해서 Reverse 과정에서도 각 궤적에 노이즈를 추가하여 무작위로 지그재그 형태로 이동하게끔 한다.  
+
 아무튼 이를 우리가 살펴본 VE, VP SDEs 에 적용하면 각각의 Reverse VP, VE SDEs 에 대해 컴퓨터로 계산할 수 있는 것이다.  
 Ancestral Sampling 그거... 그거도 이를 통해 표현될 수 있는데.. DDPM 샘플링 과정 그거도 결국엔 VP SDE를 푸는 여러 방법 중 하나였다는 것이다...
 
+우리가 이 글의 앞쪽에서 본 DDPM의 markov-chain 형태의 샘플링 식 그거, 식 13 이거가, 결국에 저 위의 Reverse Diffusion SDE 를 이산형으로 나타낸 형태와 수학적으로 같다는 것이다.  
+
+테일러 근사 $\frac{1}{\sqrt{1 - \beta}} \approx 1 + \frac{1}{2}\beta$, $\sqrt{1 - \beta} \approx 1 - \frac{1}{2}\beta$ 를 사용하여 어렵지 않게 유도할 수 있으니 수식 전개 과정은 생략하겠다. ...해당 논문 부록에 있으니.. 안적겠다.  
+
 ### Predictor-Corrector (PC) Samplers
  
-요거는 앞서 설명한 Numerical Solvers 들을 통해 다음 위치를 계산하고, 이 계산된 위치에서, Score-based MCMC 를 통해 교정하는 과정을 반복하는 과정으로 이 교정하는 과정은 우리가 SMLD에서의 특정 노이즈 레벨에서의 Langevin Dynamics 과정으로 생각할 수 있다. 이를 **Predictor-Corrector (PC) Sampler** 라고 한다.  
+요거는 앞서 설명한 Numerical Solvers 들을 통해 다음 위치를 계산하고, 이 계산된 위치에서, Score-based MCMC 를 통해 교정하는 과정을 반복하는 과정으로, 이를 **Predictor-Corrector (PC) Sampler** 라고 한다.  
 
-앞서 살펴본 SMLD는 Corrector (Langevin Dynamics)만 사용한 경우이고, DDPM은 Predictor (Ancestral Sampling)만 사용한 경우의 PC Sampler 의 한 경우로 볼 수 있다.
+여기서 Predictor는 우리가 바로 위에서 살펴본 Reverse Diffusion Samplers 와 같은 Numerical SDE Solvers 들로 생각할 수 있고, 이 값을 교정하는 과정은 우리가 SMLD에서의 특정 노이즈 레벨에서의 Langevin Dynamics 과정으로 생각할 수 있다.
+
+그래서, SMLD는 Corrector (Langevin Dynamics)만 사용한 경우이고, DDPM은 Predictor (Ancestral Sampling)만 사용한 경우의 PC Sampler 의 한 경우로 볼 수 있다.
 
 ![PC for VE,VP](https://i.imgur.com/H0sSvwM.png)
 
-위 사진은 VE, VP SDEs 에 PC Samplers 를 적용한 알고리즘을 나타낸다....
+위 사진은 VE, VP SDEs 에 PC Samplers 를 적용한 알고리즘을 나타낸다....  
+
+VE, VP SDEs 에서 정의한 $f(.)$, $g(.)$ 를 그대로 Reverse Diffusion Samplers 에 적용하여 Predictor 부분의 코드를 수행하고, 이 후 Corrector 부분의 코드에서 동일하게 Langevin Dynamics 과정을 수행하는 것을 볼 수 있다.  
+
+아무튼 이런식으로 한다는 거다.  
+
+결국 지금까지 뭐 쏼라쏼라 많이 무언가 지껄였는데, 결국에 말하고자 하는건, SMLD 나 DDPM 의 노이즈 추가 과정이 결국에 하나의 일반화된 SDE 로 나타낼 수 있으며, 이를 통해 기존에 사용하던 SDE Solver를 사용하여 Reverse Process를 수행할 수 있다는 것이다.  
 
 ### Probability ODE
 
-지금까지 알아본 SDE 는... 결국 $dw$ 항의 랜덤 샘플링을 통해 이동 궤적이 음... 무작위의 지그재그? 형태에 가까웠었다. 근데!!! 논문의 저자가 보니까 무작위 샘플링이 없는, 즉 $dw$ 항이 없는 Ordinary Differential Equations, ODEs 가 사실 같은 확률 분포 궤적을 그린다는 사실을 알아냈다. 
+지금까지 알아본 SDE 는... 결국 $dw$ 항의 랜덤 샘플링을 통해 이동 궤적이 음... 무작위의 지그재그? 형태에 가까웠었다. 이를 통해 뭐랄까.. 학습이 나 샘플링시에 이동 궤적이 일정하지 않고 약간 확률성이 부여되는? 어.. 결과물에도 미세한 차이를 만들어내거나, 앞서 본 것처럼 이동 궤적에 오차가 계속해서 누적되는 것을 막고, 이 궤적들이 결국 데이터의 분포를 형성하게끔 한다.  
+
+근데!!! 논문의 저자가 보니까 무작위 샘플링이 없는, 즉 $dw$ 항이 없는 Ordinary Differential Equations, ODEs 가 사실 같은 확률 분포 궤적을 그린다는 사실을 알아냈다. 
 
 일반적인 Diffusion SDE 식을 다시 상기해보자.
 
@@ -387,28 +403,40 @@ $$
 dx = f(x,t)dt + G(x,t)dw
 $$
 
-이제 여기서 $t$ 에 따른 확률 밀도 $p_{t}(x(t))$ 의 변화량은 Kolmogorov's Forward Equation 이란걸로 나타낼 수 있는데, 다음과 같다. 
+이제 여기서 $t$ 에 따른 확률 밀도 $p_{t}(x(t))$ 의 변화량은 포..폭커-플랑크 방정식???? 허.. 뭐 이런걸로 나타낼 수 있는데, 요 식이 무엇이냐, 일단 다음처럼 생겼다.   
 
 $$
 \frac{d}{dt}p(x,t) = - \frac{d}{dx}[\mu(x,t)p(x,t)] + \frac{1}{2} \frac{d^{2}}{dx^{2}} [\sigma^{2}(x,t)p(x,t)]
 $$
 
-이 형태대로, 우리의 Diffusion SDE 식을 적용해보자.
+여기서 $\mu(.)$ 와 $\sigma(.)$ 가 각각 SDE의 Drift 계수, Diffusion 계수를 의미한다고 한다. 아무튼 위 식은 $1$ 차원 SDE 인 $dx = \mu(x,t)dt + \sigma^{2}(x,t)dw$ 를 대상으로 나타낸 것이다.  
+
+
+아무튼 위에 폭커-플랑크..? 이름도 드럽게 어렵다. 아무튼 이 식에 대해 $d$ 차원으로 확장시킨 우리의 Diffusion SDE 식을 적용해보자. 그대로 대입만 하면 된다. 물론 $d$ 차원으로 확장되기 때문에, 기존 $1$ 차원에서 $\frac{d}{dx}[\mu(x,t)p(x,t)]$ 의 이 부분을, 각 차원 $x_{i}$ 에 대한 편미분값을 모두 더해주어야 한다.  
 
 $$
 \begin{align}
-    \frac{dp_{t}(x)}{dt} &= - \sum_{i=1}^{d} \frac{d}{dx_{i}}[f_{i}(x,t)p_{t}(x)] + \underbrace{\frac{1}{2} \sum_{i=1}^{d}\sum_{j=1}^{d} \frac{d^{2}}{dx_{i}dx_{j}} \left[\sum_{k=1}^{d} G_{ik}(x,t)G_{jk}(x,t) p_{t}(x)\right]}_{(1)} \\
-    \\
+    \frac{d}{dt}p_{t}(x) &= - \sum_{i=1}^{d} \frac{d}{dx_{i}}[f_{i}(x,t)p_{t}(x)] + \underbrace{\frac{1}{2} \sum_{i=1}^{d}\sum_{j=1}^{d} \frac{d^{2}}{dx_{i}dx_{j}} \left[\sum_{k=1}^{d} G_{ik}(x,t)G_{jk}(x,t) p_{t}(x)\right]}_{(1)} \\
+    
     (1) &= \frac{1}{2} \sum_{i=1}^{d} \frac{d}{dx_{i}} \left[\underbrace{\sum_{j=1}^{d} \frac{d}{dx_{j}} \left[\sum_{k=1}^{d} G_{ik}(x,t)G_{jk}(x,t) p_{t}(x)\right]}_{(2)}\right] \\ 
-    \\
+    
     (2) &= \sum_{j=1}^{d} \frac{d}{dx_{j}} \left[\sum_{k=1}^{d} G_{ik}(x,t)G_{jk}(x,t)\right]p_{t}(x) + \sum_{j=1}^{d} \sum_{k=1}^{d}G_{ik}(x,t)G_{jk}(x,t)p_{t}(x) \frac{d}{dx_{j}}\log p_{t}(x)\\
     &= p_{t}(x) \nabla [G(x,t)G(x,t)^{T}] + p_{t}(x)G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x) \\
-    \\
-    \frac{dp_{t}(x)}{dt} &= - \sum_{i=1}^{d} \frac{d}{dx_{i}}[f_{i}(x,t)p_{t}(x)] + \frac{1}{2} \sum_{i=1}^{d} \left[ p_{t}(x) \nabla [G(x,t)G(x,t)^{T}] + p_{t}(x)G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x)\right] \\
-    &=  - \sum_{i=1}^{d} \frac{d}{dx_{i}}\left[f_{i}(x,t)p_{t}(x) - \frac{1}{2}\left[  \nabla \cdot [G(x,t)G(x,t)^{T}] + G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x)\right]p_{t}(x)  \right] \\\\
-    \frac{dp_{t}(x)}{dt} &= - \sum_{i=1}^{d} \frac{d}{dx_{i}}[\tilde{f}_{i}(x,t)p_{t}(x)]\\ \\
+    
+    \frac{d}{dt}p_{t}(x) &= - \sum_{i=1}^{d} \frac{d}{dx_{i}}[f_{i}(x,t)p_{t}(x)] + \frac{1}{2} \sum_{i=1}^{d} \frac{d}{dx_{i}} \left[ p_{t}(x) \nabla [G(x,t)G(x,t)^{T}] + p_{t}(x)G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x)\right] \\
+    &=  - \sum_{i=1}^{d} \frac{d}{dx_{i}}\left[f_{i}(x,t)p_{t}(x) - \frac{1}{2}\left[  \nabla \cdot [G(x,t)G(x,t)^{T}] + G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x)\right]p_{t}(x)  \right] \\
+
+    &= - \sum_{i=1}^{d} \frac{d}{dx_{i}} \left[f_{i}(x,t) - \frac{1}{2}\nabla \cdot [G(x,t)G(x,t)^{T}] - \frac{1}{2} G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x)\right]p_{t}(x) 
+\end{align}
+$$
+
+즉,  
+
+$$
+\begin{align}
+    \frac{d}{dt}p_{t}(x) &= - \sum_{i=1}^{d} \frac{d}{dx_{i}}[\tilde{f}_{i}(x,t)p_{t}(x)] = - \nabla [\tilde{f}(x,t)p_{t}(x)]\\ 
     \therefore \tilde{f}(x,t) &= f(x,t) - \frac{1}{2} \nabla \cdot [G(x,t)G(x,t)^{T}] - \frac{1}{2} G(x,t)G(x,t)^{T}\nabla_{x} \log p_{t}(x) \\
-    \therefore dx &= \tilde{f}(x,t)d_{t}
+    \therefore dx &= \tilde{f}(x,t)dt
 \end{align}
 $$
 
@@ -450,21 +478,80 @@ $$
 
 이 개념을 통해서, DDPM 에서의 ELBO를 통한 기존 우도함수의 근사치를 손실함수로 쓰는게 아닌, 정확한 손실함수를 계산할 수 있게 되는 것이다.  
 
+기존에 $dw$ 항으로 인해서 $x(0)$ 에서 $x(T)$ 로 가는 경우의 수가 그냥 겁나게 많아서, 이를 적분할 수가 없기 때문에 ELBO를 사용하여 근사할 수밖에 없었다.  
+
+하지만 이렇게 ODE 로 나타내어 이 무작위성이 사라지고, $x(0)$ 에서 $x(T)$ 로 가는 경우의 수가 한개로 줄어들어, Change of Variables 를 통해 정확한 손실함수를 계산할 수 있는 것이다.  
+
+어.. 그러니까, ODE 가 만들어내는 $x(t)$ 의 궤적에 따른 로그 확률 밀도 $\log p_{t}(x(t))$, 이거의 시간 $t$ 에 따른 변화량을 계산 해보자. 앞서서 살펴본 두 식을 마음속에 품고, 전개해보자.  
+
 $$
-\log p_{0}(x(0)) = \log p_{T}(x(T)) + \int_{0}^{T} \nabla \cdot \tilde{f}_{\theta}(x(t),t) \, dt
+\begin{align}
+    \frac{d}{dt}p_{t}(x) &= - \nabla [\tilde{f}(x,t)p_{t}(x)]\\ 
+    dx &= \tilde{f}(x,t)dt
+\end{align}
+$$
+
+요거를 사용해서, 일단 $\log p_{t}(x(t))$ 의 시간 $t$ 에 따른 미분은 다음과 같다.  
+
+$$
+\frac{d}{dt}\log p_{t}(x(t)) = \frac{d}{d t}\log p_{t}(x) + \nabla_{x}\log p_{t}(x) \cdot \frac{d}{dt}x(t) \\
+$$
+
+이때, 첫번째 항을 먼저 계산해보자.  
+
+$$
+\begin{align}
+    \frac{d}{dt}\log p_{t}(x) &= \frac{1}{p_{t}(x)} \cdot \frac{d}{dt}p_{t}(x) \\
+    &= \frac{1}{p_{t}(x)} \cdot (- \nabla [\tilde{f}(x,t)p_{t}(x)]) \\
+    &= - \nabla \tilde{f}(x,t) - \tilde{f}(x,t) \cdot \frac{\nabla p_{t}(x)}{p_{t}(x)} \\
+    &= - \nabla \tilde{f}(x,t) - \tilde{f}(x,t) \cdot \nabla_{x}\log p_{t}(x)
+\end{align}
+$$
+
+이제, 두번째 항에 $\frac{d}{dt}x(t) = \tilde{f}(x,t)$ 임을 인지하고, 각각 대입하면 다음과 같다.  
+
+$$
+\begin{align}
+    \frac{d}{dt}\log p_{t}(x(t)) &= - \nabla \tilde{f}(x,t) - \tilde{f}(x,t) \cdot \nabla_{x}\log p_{t}(x) + \nabla_{x}\log p_{t}(x) \cdot \tilde{f}(x,t) \\
+    &= - \nabla \tilde{f}(x(t),t)
+\end{align}
+$$
+
+...이제 0부터 $T$ 까지 적분을 진행하자.  
+
+$$
+\begin{align}
+    \int_{0}^{T}\frac{d}{dt}\log p_{t}(x(t)) \, dt &= - \int_{0}^{T} \nabla \tilde{f}(x(t),t) \, dt \\
+    \log p_{T}(x(T)) - \log p_{0}(x(0)) &= - \int_{0}^{T} \nabla \tilde{f}(x(t),t) \, dt \\
+    \log p_{0}(x(0)) &= \log p_{T}(x(T)) + \int_{0}^{T} \nabla \cdot \tilde{f}_{\theta}(x(t),t) \, dt
+\end{align}
 $$
 
 여기서 $x(t)$ 는 방금 우리가 실컷 본 Probability Flow ODE 을 통해 얻을 수 있다. 
 
-여기서 $\nabla \cdot \tilde{f}(x(t),t)$ 을 그대로 계산하는건 조금 부담이 크기 때문에, SKilling-Hutchinson trace estimator 라는 걸로 다음과 같이 계산한다. 
+여기서 $\nabla \cdot \tilde{f}(x(t),t)$ 을 그대로 계산하는건 조금 부담이 크기 때문에, SKilling-Hutchinson trace estimator 라는 걸로 다음과 같이 계산한다. (이름도 드럽게 길다.)
 
 $$
 \nabla \cdot \tilde{f}_{\theta}(x(t),t) = \mathbb{E}_{p(\epsilon)}[\epsilon^{T}\nabla\tilde{f}_{\theta}(x(t),t)\epsilon]
 $$
 
-이때 $\nabla\tilde{f}\_{\theta}$ 는 $\tilde{f}\_{\theta}$ 의 Jacobian 이고, $\mathbb{E}\_{p(\epsilon)}[\epsilon] = 0$, $\text{Cov}\_{p(\epsilon)}(\epsilon)=\mathbf{I}$ 를 만족한다. 
+이때 $\nabla\tilde{f}\_{\theta}$ 는 $\tilde{f}\_{\theta}$ 의 Jacobian 이고, $\mathbb{E}\_{p(\epsilon)}[\epsilon] = 0$, $\text{Cov}\_{p(\epsilon)}(\epsilon)=\mathbf{I}$ 를 만족한다.  
 
-그래서 Sliced Score Matching 과 비슷하게, $\epsilon^{T}\nabla\tilde{f}\_{\theta}(x(t),t)$ 를 Reverse-mode Automatic Differentiation 을 통해 계산하여 얻은 $\epsilon^{T}\nabla\tilde{f}\_{\theta}(x(t),t)\epsilon$ 을 평균냄으로써, 전체 로그 우도함수를 정확화게 계산할 수 있다.
+아무튼 식을 보면 기존 $\nabla \cdot \tilde{f}(x(t),t)$ 를 그대로 계산하는게 아니라 무작위 노이즈 벡터 $\epsilon$ 을 곱한 후에 기댓값을 취하여 값을 계산한다.  
+
+$$
+\begin{align}
+    \nabla \cdot \tilde{f}(x(t),t) &= \sum_{i=1}^{d} \frac{d}{dx_{i}}\tilde{f} = \text{Tr}(\nabla\tilde{f}) = \text{Tr}(J) \\
+    \mathbb{E}_{\epsilon}[\epsilon^{T}J\epsilon] &= \mathbb{E}_{\epsilon}[\text{Tr}(\epsilon^{T}J\epsilon)]\\
+    &= \mathbb{E}_{\epsilon}[\text{Tr}(J\epsilon^{T}\epsilon)]\\
+    &= \text{Tr}(J \cdot \mathbb{E}_{\epsilon}[\epsilon^{T}\epsilon]) \\
+    &= \text{Tr}(J) = \text{Tr}(\nabla\tilde{f})
+\end{align}
+$$
+
+아무튼 이렇게 $\epsilon$ 을 곱해 기댓값을 취해도 같은 값이 나오므로, 전체 jacobian 을 계산할 필요 없이 요런 식으로 계산한다.  
+
+아니면 Sliced Score Matching 과 비슷하게, $\epsilon^{T}\nabla\tilde{f}\_{\theta}(x(t),t)$ 를 Reverse-mode Automatic Differentiation 을 통해 계산하여 얻은 $\epsilon^{T}\nabla\tilde{f}\_{\theta}(x(t),t)\epsilon$ 을 평균냄으로써, 전체 로그 우도함수를 정확화게 계산할 수 있다.
 
 ---
 
@@ -478,19 +565,33 @@ $$
 \end{align}
 $$
 
-이 방식을 참고해서.. Probability Flow ODE 를 Reverse Process에 대해 이 방식대로 이산형으로 나타내면 다음과 같다.
+이 방식을 참고해서.. Probability Flow ODE 를 Reverse Process에 대해 이 방식대로 이산형으로 나타내면 다음과 같다. ($G(.)$가 $t$에만 의존함을 보자.)  
 
 $$
 \begin{align}
-    dx &= \left[f(x,t) - \frac{1}{2}G(t)G(t)^{T}\nabla_{x} \log p_{t}(x)\right]dt \\
-    &\to \\
-    x_{i} &= x_{i+1} - f_{i+1}(x_{i+1}) + \frac{1}{2}G_{i+1}G_{i+1}^{T}s_{\theta^{\star}}(x_{i+1}, i+1) \quad i = 0, 1, ..., N-1
+    dx &= \left[f(x,t) - \underbrace{\frac{1}{2} \nabla [G(t)G(t)^{T}]}_{= 0} - \frac{1}{2} G(t)G(t)^{T}\nabla_{x} \log p_{t}(x)\right]dt\\
+    &= \underbrace{\left[f(x,t) - \frac{1}{2}G(t)G(t)^{T}\nabla_{x} \log p_{t}(x)\right]}_{\tilde{f}(x,t)}dt \\
 \end{align}
 $$
 
-이렇게 샘플링 과정에도 확률 과정이 사라져서... 만약 입력 데이터 $x_{0} \sim p_{\text{data}}(x)$ 를 $p_{T}(x)$ 로 인코딩하고, 다시 위와 같이 샘플링 과정을 거치면 같은 데이터 $x_{0}$ 이 나올 것이다.. Diffusion, Reverse-diffusion Processes 모두 확률 과정이 사라졌으니까...  
+아무튼 단순히 다음과 같이 이산형으로 나타낼 수 있다.  
+
+$$
+x_{i} = x_{i} - \tilde{f}(x_{i+1},i+1)
+$$
+
+위 식을 간단히 대입하면 아래와 같다.  
+
+$$
+    x_{i} = x_{i+1} - f_{i+1}(x_{i+1}) + \frac{1}{2}G_{i+1}G_{i+1}^{T}s_{\theta^{\star}}(x_{i+1}, i+1) \quad i = 0, 1, ..., N-1
+$$
 
 
+이렇게 샘플링 과정에도 확률 과정이 사라져서... 만약 입력 데이터 $x_{0} \sim p_{\text{data}}(x)$ 를 $p_{T}(x)$ 로 인코딩하고, 다시 위와 같이 샘플링 과정을 거치면 같은 데이터 $x_{0}$ 로 복원할 수 있을 것이다..  
+
+...그래서 궤적이 지그재그 처럼 뺑 돌아가는게 아니라.. 비교적 효율적으로 가니까.. 샘플링의 속도도 더 빠를 것이다..  
+
+또한 마찬가지로 잠재공간 내에서 보간도 쉽게 할 수 있을 것이고.. 아무튼튼 그렇다.  
 
 ## 찌라시시
 
@@ -499,6 +600,12 @@ $$
 따로 실험해보는건... 일단 먼 훗날로 미루겠다.  
 지금 글이 개념개념개념개념개념개념 0.2초 무량공처인데, 일단 계속해서 조금이라도 가독성 좋아지게끔 고쳐나가겠다. (나름대로 노력해서)  
 ...수학 잘하고 싶다.  
+
+
+(2026.08.03)
+다시 복습하면서 살펴보는데, 뭔가 오인한 개념들이 조금 많아서 살짝 수정했다..  
+
+아무튼 다시 정리하자면? 결국에 SMLD나 DDPM이나 별개의 학습방식이 아닌, 하나로 일반화할 수 있다는 것이다. 결국 SDE로 나타낼 수 있고, 이를 통해서 기존에 사용하던 다양한 Solver 들을 사용할 수 있으므로, 샘플링 과정에서 다양한 자유성이 보장된? 아무튼 그렇다고 한다. ..내가 이해하기로는 그렇다. 
 
 
 ## 추가 설명 
