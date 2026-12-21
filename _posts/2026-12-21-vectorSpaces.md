@@ -1,6 +1,6 @@
 ---
 title: "Vector, Vector Spaces"
-date: 2026-12-021 16:06:00 +0900
+date: 2026-12-21 16:06:00 +0900
 categories: [Math, Linear-Algebra, Vector-spaces,]
 tags: [math, linear-algebra] 
 math: true
