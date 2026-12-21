@@ -1,8 +1,8 @@
 ---
 title: "Vector, Vector Spaces"
 date: 2026-12-21 16:06:00 +0900
-categories: [Math, Linear-Algebra, Vector-spaces,]
-tags: [math, linear-algebra] 
+categories: [Math, Linear-Algebra, Vector-spaces]
+tags: [math, linear_algebra] 
 math: true
 ---
 
