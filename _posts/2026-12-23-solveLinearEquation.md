@@ -561,8 +561,8 @@ $$
 
 $$
 Rx = \begin{bmatrix}
-    \bold{1} & 3 & 0 & -1 \\
-    0 & 0 & \bold{1} & 1 \\
+    \mathbf{1} & 3 & 0 & -1 \\
+    0 & 0 & \mathbf{1} & 1 \\
     0 & 0 & 0 & 0
 \end{bmatrix}\begin{bmatrix}
     u \\ v \\ w\\ y
@@ -575,8 +575,8 @@ $$
 
 $$
 \begin{matrix}
-    \bold{1}u + 3v -y & = & 0\\
-    \bold{1}w + y & = & 0
+    \mathbf{1}u + 3v -y & = & 0\\
+    \mathbf{1}w + y & = & 0
 \end{matrix}
 $$
 
